@@ -2,7 +2,7 @@
   "name": "hmitool",
   "displayName": "Nextion HMI Tool",
   "version": "1.2.0",
-  "description": "Headless CLI and AI workflow for Nextion .HMI projects: dump/edit/build pages as text, generate .zi fonts, .xi/.jpg ExPictures, .gmov animations, .video/.wav media, compile .tft, and upload via UART.",
+  "description": "Edit Nextion .HMI interfaces as plain text — headless font/picture/gmov/video/audio generation, .tft compilation, and UART flashing.",
   "author": {
     "name": "Thuong180702",
     "url": "https://github.com/Thuong180702"

@@ -1,100 +1,145 @@
-# hmitool — sửa giao diện Nextion (.HMI) như sửa code
+# nextion-hmitool
 
-`hmitool` chuyển file project `.HMI` của Nextion Editor thành các file **text** dễ đọc
-(mỗi page một file), cho phép sửa bằng VS Code / Notepad / git, rồi **ghi ngược lại** thành
-`.HMI` hợp lệ để mở bằng Nextion Editor và Compile ra `.tft`.
+Edit Nextion `.HMI` display projects as plain text — with headless asset generation (`.zi` fonts, `.xi`/`.jpg` ExPictures, `.gmov` animations, `.video`, `.wav`), automated `.tft` compilation, and direct UART flashing.
 
-- Yêu cầu Python ≥ 3.9; tự động cài đủ thư viện qua 1 lệnh (`scripts/install.ps1` hoặc `pip install -e .`).
-- Đóng gói sẵn cho **Python CLI + Antigravity + Claude Code + Codex** — clone về và chạy 1 lệnh là AI trên cả 3 công cụ và CLI dùng được ngay.
-- Mọi lần ghi đều tính lại CRC của page + checksum bảng mục lục và **kiểm tra lại** file vừa ghi.
-- Tự sao lưu file gốc trước khi ghi đè.
+- **Version-control friendly**: dumps every page into clean `.txt` files (`pages/page0.txt`, `Program.s`) you can edit in any IDE, diff in Git, and rebuild back into a byte-valid `.HMI`.
+- **Replaces all 4 Nextion Editor GUI asset tools headlessly**: Font Generator (`.zi`), PictureBox (`.xi` / Baseline `.jpg`), GmovMaker (`.gmov`), and VideoBox (`.video`), plus Nextion PCM `.wav` audio.
+- **Safe round-trip builds**: recalculates page CRCs and directory checksums, backs up the original `.HMI` before overwriting, and re-verifies every written file.
+- **Ready for Antigravity, Claude Code, and Codex**: ships with native plugin manifests, skills, and rules out of the box.
 
-## Cài đặt & dùng ngay
+---
 
-### Cách 1: Clone về và cài 1 lệnh cho Antigravity, Claude Code & Codex (Khuyên dùng)
+## Installation
 
+### Option 1: Install Directly as a Plugin
+
+**Antigravity**
+```bash
+agy plugin install https://github.com/Thuong180702/nextion-hmitool.git
+```
+
+**Claude Code**
+```bash
+claude plugin marketplace add Thuong180702/nextion-hmitool
+claude plugin install hmitool@nextion-hmitool
+```
+*(Or inside an interactive Claude session: `/plugin marketplace add Thuong180702/nextion-hmitool` then `/plugin install hmitool@nextion-hmitool`.)*
+
+**OpenAI Codex**
+```bash
+codex plugin marketplace add https://github.com/Thuong180702/nextion-hmitool.git
+# Or install the skill directly:
+npx skills add https://github.com/Thuong180702/nextion-hmitool --skill nextion-hmitool
+```
+
+### Option 2: Install Python Package (pip / uv)
+
+```bash
+pip install git+https://github.com/Thuong180702/nextion-hmitool.git
+# or
+uv tool install git+https://github.com/Thuong180702/nextion-hmitool.git
+```
+
+### Option 3: Clone & One-Command Setup (Installs CLI + Auto-Detects Agents)
+
+**Windows (PowerShell)**
 ```powershell
 git clone https://github.com/Thuong180702/nextion-hmitool.git hmitool
 cd hmitool
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
 ```
 
-Script sẽ tự động:
-1. Tạo `.venv` riêng và cài đủ thư viện (`Pillow`, `pyserial`, `uiautomation`).
-2. Thêm `hmitool` vào `PATH` của user (mở terminal mới là gõ `hmitool` ở mọi nơi).
-3. **Tự phát hiện và cài plugin/skill** cho các AI agent đang có trên máy:
-   - **Antigravity**: `~/.gemini/config/plugins/hmitool` (gồm `plugin.json`, skill `nextion-hmitool`, rule `AGENTS.md`).
-   - **Claude Code**: `~/.claude/skills/nextion-hmitool/SKILL.md`.
-   - **Codex**: `~/.codex/skills/nextion-hmitool/SKILL.md`.
-4. Chạy `hmitool doctor` để kiểm tra Python, Nextion Editor, `ffmpeg` và cổng COM.
+**macOS / Linux**
+```bash
+git clone https://github.com/Thuong180702/nextion-hmitool.git hmitool
+cd hmitool
+bash ./scripts/install.sh
+```
 
-Tuỳ chọn đích cài đặt:
+The install script creates an isolated `.venv`, installs dependencies (`Pillow`, `pyserial`, `uiautomation` on Windows), adds `hmitool` to your `PATH`, installs the plugin/skill for every detected agent (`Antigravity`, `Claude Code`, `Codex`), and runs `hmitool doctor`.
+
+Optional installer flags:
 ```powershell
-# Cài cho tất cả (Antigravity + Claude Code + Codex), kể cả chưa mở app lần đầu:
+# Force install for all 3 agents (Antigravity, Claude Code, Codex):
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Targets all
 
-# Chỉ cài riêng cho Claude Code và Codex:
+# Install only for Claude Code and Codex:
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Targets claude,codex
 
-# Chỉ cài Python CLI, không cài plugin/skill:
+# CLI only (skip plugin/skill installation):
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -NoPlugin
 ```
 
-*(Trên Linux/macOS: `bash ./scripts/install.sh` hoặc `bash ./scripts/install.sh --targets all` / `--targets claude,codex`.)*
+### Verify Your Environment
 
-### Cách 2: Thêm trực tiếp làm Plugin cho AI Agent
-
-- **Antigravity**: clone thẳng vào `~/.gemini/config/plugins/hmitool` (hoặc `agy plugin install https://github.com/Thuong180702/nextion-hmitool.git`).
-- **Claude Code**: repo có sẵn `.claude-plugin/plugin.json` và `skills/nextion-hmitool/SKILL.md` (hoặc copy `skills/nextion-hmitool/` vào `~/.claude/skills/`).
-- **Codex**: copy `skills/nextion-hmitool/` vào `~/.codex/skills/`.
-
-### Cách 3: Cài thuần Python CLI (pip / uv)
-
-```powershell
-pip install -e .
-# hoặc cài trực tiếp từ Git:
-pip install git+https://github.com/Thuong180702/nextion-hmitool.git
-# hoặc dùng uv:
-uv tool install .
+```bash
+hmitool doctor
 ```
 
-### Cách 4: Chạy trực tiếp không cần cài PATH
+Checks Python, installed packages, auto-detected `Nextion Editor.exe` (via Windows Registry, `NEXTION_EDITOR`, or common install folders), `ffmpeg` / bundled `ffmpegmaker.exe`, and available COM ports.
 
-```bat
-.\hmitool.bat doctor
-.\hmitool.bat info path\to\project.HMI
+---
+
+## Quick Workflow
+
+> **Important**: Always close the `.HMI` project in Nextion Editor before running `hmitool build` (Nextion Editor locks open files).
+
+```bash
+hmitool check project.HMI              # 1. Verify checksums & round-trip compatibility
+hmitool dump  project.HMI src          # 2. Export pages, Program.s, and assets
+#                                        3. Edit src/pages/*.txt, src/Program.s, or assets
+hmitool build src --dry-run            # 4. Preview changes without writing
+hmitool build src                      # 5. Rebuild project.HMI (backup saved in src/.backups/)
+hmitool compile src -o firmware.tft    # 6. Compile .tft via Nextion Editor (Windows)
+hmitool upload COM7 firmware.tft --baud 921600   # 7. Flash directly over UART
 ```
 
-> Sau khi cài, luôn có thể kiểm tra nhanh môi trường trên máy mới bằng `hmitool doctor` (tự động phát hiện `Nextion Editor.exe` qua Registry/ổ đĩa và `ffmpeg`/`ffmpegmaker.exe`).
+If you later edit and save the `.HMI` inside Nextion Editor, `hmitool build` detects the checksum mismatch and refuses to overwrite stale text; re-dump with `hmitool dump project.HMI src --force` (or override with `hmitool build src --force`).
 
-## Quy trình làm việc
+---
 
-> **Luôn đóng project trong Nextion Editor trước khi `build`** (Editor khoá file khi đang mở).
+## Project Layout
 
-```bat
-hmitool check hmi.HMI              :: 1. (lần đầu / sau khi cập nhật Editor) kiểm tra tool đọc-ghi được file này
-hmitool dump  hmi.HMI hmi_src      :: 2. xuất ra thư mục text
-::                                    3. sửa hmi_src\pages\*.txt, hmi_src\Program.s
-hmitool build hmi_src --dry-run    :: 4. xem trước thay đổi (không ghi)
-hmitool build hmi_src              :: 5. ghi đè hmi.HMI (bản cũ lưu ở hmi_src\.backups\)
-::                                    6. mở hmi.HMI bằng Nextion Editor → Compile → nạp .tft
+```text
+src/
+  project.json      # Source HMI path, checksum, page list, optional resource mappings
+  Program.s         # Global Nextion script
+  pages/
+    page0.txt       # One text file per page
+    page1.txt
+  fonts/            # .zi fonts (or .ttf/.otf auto-converted on build)
+  images/           # .png/.jpg/.bmp auto-synced to picture IDs
+  videos/           # .video / .gmov / .mp4 auto-synced to <id>.v
+  gmov/             # .gmov / .gif / frame folders auto-synced to <id>.v
+  audio/            # .wav / .mp3 auto-synced to <id>.w
+  .backups/         # Automatic timestamped backups before every write
 ```
 
-Nếu sau đó bạn sửa tiếp **trong Nextion Editor** và lưu, file text sẽ bị cũ; `build` sẽ từ chối
-và nhắc bạn chạy lại `hmitool dump hmi.HMI hmi_src --force` (hoặc `build --force` để ghi đè
-bằng nội dung text).
+---
 
-Thư mục dự án:
+## Commands Reference
 
-```
-hmi_src/
-  project.json        đường dẫn file HMI gốc, mã băm, danh sách page
-  Program.s           code toàn cục (Program.s trong Editor)
-  pages/page0.txt     mỗi page một file
-  .backups/           các bản sao lưu tự động
-```
+| Command | Description |
+| :--- | :--- |
+| `hmitool doctor [--json]` | Check Python, dependencies, `Nextion Editor.exe`, `ffmpeg`, and COM ports |
+| `hmitool info FILE.HMI` | Show display model, Editor version, encoding, pages, components, fonts, images, videos/gmov, audio |
+| `hmitool check FILE.HMI` | Verify checksums and test a byte-for-byte dump → build round trip |
+| `hmitool dump FILE.HMI DIR [--force] [--encoding utf-8]` | Export `.HMI` into editable text pages, `Program.s`, and resource folders |
+| `hmitool build DIR [-o OUT.HMI] [--dry-run] [--force] [--no-backup]` | Sync edited text pages, added/removed pages, and resource folders back into `.HMI` |
+| `hmitool set FILE.HMI page0.t0.txt="Ready" page0.bco=0` | Modify attributes directly without a full dump |
+| `hmitool preview DIR_OR_HMI [-o preview.html]` | Render a visual HTML preview of all pages |
+| `hmitool font-gen FONT -s 16,24,32 [-o DIR]` | Generate Nextion `.zi` fonts from system fonts or `.ttf`/`.otf` files |
+| `hmitool pic-conv INPUT [-o OUT.xi] [--direction 0\|90\|180\|270] [--format xi\|jpg]` | Headless **PictureBox**: convert images (or whole folders) to `.xi` or Baseline `.jpg` for `ExPicture` |
+| `hmitool gmov-conv INPUT... -o OUT.gmov [--fps 10] [--delay MS]` | Headless **GmovMaker**: create `.gmov` animations from GIF, frame folders, image lists, or video |
+| `hmitool video-conv IN.mp4 -o OUT.video [--width 800 --height 480 --fps 15]` | Headless **VideoBox**: convert MP4/AVI/MOV to Nextion `.video` |
+| `hmitool audio-conv IN.mp3 -o OUT.wav [--rate 16000 --channels 1]` | Convert MP3/WAV/M4A/OGG to Nextion PCM 16-bit `.wav` |
+| `hmitool compile TARGET [-o OUT.tft] [--editor PATH] [--upload PORT]` | Automatically build & compile a dumped project or `.HMI` to `.tft` (and optionally flash) |
+| `hmitool upload PORT [FILE.tft] [--baud 921600]` | Flash `.tft` firmware directly to a Nextion display over UART (`hmitool upload list` lists COM ports) |
+| `hmitool repair FILE.HMI [-o FIXED.HMI]` | Reorder data blocks and recompute checksums/directory table |
 
-## Cú pháp file page
+---
+
+## Page `.txt` Syntax
 
 ```text
 page page0 {                  # Page, id 0
@@ -115,204 +160,90 @@ component t0 {                # Text, id 1
     y        = 98
     w        = 318
     h        = 160
-    font     = 0              # 0.zi, cao 16px
-    pco      = rgb(0,200,80)  # màu chữ
-    xcen     = 1              # căn giữa
+    font     = 0              # 0.zi, 16px
+    pco      = rgb(0,200,80)
+    xcen     = 1              # center
     txt      = "RUNNING"
     txt_maxl = 20
     event codesdown {}
 }
 ```
 
-Quy tắc:
+Key conventions:
+- **Colors**: RGB565 integer (`65535`) or `rgb(r,g,b)`.
+- **Strings**: JSON-escaped in double quotes (`"Line 1\r\nLine 2"`).
+- **Raw bytes**: `hex:0a0b0c`.
+- **Event code**: lines inside `event NAME { ... }` must be indented by **8 spaces**, closed by `    }`.
+- **Add a component**: copy a block or inherit from an existing template with `component t5 : t0 {` (or `: page1.b0`). New components do not inherit event code.
+- **Auto-managed fields**: never manually set `id`, `endx`, or `endy`; `txt_maxl` (and similar limits) automatically grow when strings exceed the current limit.
+- **Validation**: `hmitool build` warns about `name.attr` references in event code that point to missing components (preventing Nextion Editor `Invalid Variables` errors).
 
-| Muốn | Làm |
-|---|---|
-| Đổi chữ, vị trí, màu, font… | sửa giá trị sau dấu `=` |
-| Màu | số RGB565 như trong Editor (`65535`) hoặc `rgb(r,g,b)` |
-| Chuỗi | trong ngoặc kép, escape kiểu JSON: `"dòng 1\r\ndòng 2"`, `"\"trích\""` |
-| Dữ liệu thô | `hex:0a0b0c` |
-| Chú thích | sau dấu `#` (chú thích do tool sinh ra chỉ để đọc, sửa/xoá thoải mái) |
-| Code sự kiện | trong `event TÊN { ... }`, **mỗi dòng thụt lề đúng 8 dấu cách**, đóng bằng `    }` |
-| Thêm component | chép nguyên một khối cùng loại rồi đổi tên; hoặc viết `component t5 : t0 {` rồi chỉ ghi các thuộc tính muốn khác mẫu `t0` (mẫu có thể ở page khác: `: page1.b0`) |
-| Xoá component | xoá cả khối |
-| Đổi thứ tự / id | đổi thứ tự khối — id = thứ tự khối (page luôn là id 0) |
-| Đổi tên | sửa tên ở dòng `component TÊN {` (tối đa 14 ký tự: chữ, số, `_`) |
+---
 
-- `id`, `endx`, `endy` do tool tự tính, không cần (và không nên) ghi.
-- Thuộc tính không ghi trong khối = giữ nguyên giá trị cũ (hoặc của mẫu với component mới).
-- Component mới **không** kế thừa code sự kiện của mẫu.
-- Nếu `txt` dài hơn `txt_maxl`, tool tự tăng `txt_maxl` và cảnh báo.
-- Lỗi luôn báo kèm `tên_file:số_dòng`.
-- `build` cảnh báo khi code sự kiện dùng `tên.thuộc_tính` mà page không có component `tên`
-  (lỗi "Invalid Variables" của Editor) — nhớ sửa code khi xoá/đổi tên component.
+## Headless Asset Conversion Examples
 
-## Các lệnh
-
-| Lệnh | Tác dụng |
-|---|---|
-| `hmitool doctor [--json]` | kiểm tra môi trường: Python, thư viện, Nextion Editor (tự động tìm), `ffmpeg`, cổng COM |
-| `hmitool info FILE.HMI` | model màn hình, phiên bản Editor, encoding, danh sách page/component/font/ảnh/video/audio |
-| `hmitool check FILE.HMI` | kiểm tra checksum + thử dump→build xem có giữ nguyên từng byte không |
-| `hmitool dump FILE.HMI THƯ_MỤC [--force] [--encoding utf-8]` | xuất ra text, font (.zi), ảnh (PNG), video và audio (.wav) |
-| `hmitool build THƯ_MỤC [-o KHÁC.HMI] [--dry-run] [--force] [--no-backup]` | ghi text, thêm/xoá page và tự động nạp font, ảnh, video, audio vào HMI |
-| `hmitool set FILE.HMI page0.t0.txt="Xin chao" page0.t0.x=10 page0.bco=0` | sửa nhanh vài thuộc tính, không cần dump |
-| `hmitool preview THƯ_MỤC_hoặc_FILE.HMI [-o preview.html]` | tạo trang HTML xem trước bố cục |
-| `hmitool font-gen FONT -s 24,32,40 [-o THƯ_MỤC]` | tự tạo font .zi từ font hệ thống (vd 'arial') hoặc file .ttf/.otf |
-| `hmitool video-conv VIDEO_IN -o VIDEO_OUT.video` | chuyển đổi MP4/AVI sang định dạng .video cho màn hình Nextion |
-| `hmitool audio-conv AUDIO_IN -o AUDIO_OUT.wav` | chuyển đổi MP3/WAV/M4A sang định dạng chuẩn Nextion WAV (PCM 16-bit) |
-| `hmitool pic-conv IMG_IN [-o OUT.xi] [--direction 0\|90\|180\|270] [--format xi\|jpg]` | thay thế PictureBox: chuyển ảnh (hoặc hàng loạt cả thư mục) sang `.xi` hoặc Baseline `.jpg` cho `ExPicture` |
-| `hmitool gmov-conv INPUT... -o OUT.gmov [--fps 10] [--delay MS]` | thay thế GmovMaker: tạo hoạt ảnh `.gmov` từ GIF, thư mục ảnh, danh sách ảnh hoặc video |
-| `hmitool upload PORT [FILE.tft] [--baud 921600]` | nạp trực tiếp file firmware .tft vào màn hình qua cổng COM (UART) |
-| `hmitool compile MỤC_TIÊU [-o FILE.tft] [--upload PORT]` | tự động biên dịch project text hoặc file .HMI thành firmware .tft (và nạp thẳng nếu có --upload) |
-
-## Quản lý Page và Component từ Code
-
-### 1. Thêm / Xoá Page trực tiếp bằng file text
-- **Thêm page mới**: Chỉ cần tạo thêm file `src/pages/page1.txt` (hoặc `pageN.txt`), bắt đầu bằng khối `page page1 { ... }`. Khi chạy `hmitool build`, tool sẽ tự động cấp phát `1.pa` và chèn vào HMI mà **không cần mở Nextion Editor**.
-- **Xoá page**: Chỉ cần xoá file `.txt` tương ứng trong thư mục `pages/` (hoặc bỏ khỏi `project.json`) rồi chạy `build`.
-
-### 2. Tạo Component từ số 0 (Không cần template)
-`hmitool` tích hợp sẵn nguyên mẫu (prototype) của **tất cả 30 loại component** của Nextion dòng Intelligent:
-- Có thể dùng từ khóa loại component trực tiếp:
-  ```text
-  button btnStart {
-      x   = 100
-      y   = 80
-      w   = 120
-      h   = 40
-      txt = "START"
-  }
-
-  gauge zSpeed {
-      x   = 250
-      y   = 50
-      w   = 120
-      h   = 120
-      val = 60
-  }
-
-  slider hVolume {
-      x   = 100
-      y   = 150
-      w   = 200
-      h   = 30
-      val = 50
-  }
-  ```
-- Hoặc dùng cú pháp kế thừa loại: `component b1 : button { ... }`, `component z1 : gauge { ... }`.
-- Các loại hỗ trợ: `text`, `button`, `gauge`, `waveform`, `slider`, `timer`, `variable`, `dualstatebutton`, `checkbox`, `radio`, `progress`, `picture`, `crop`, `hotspot`, `touchcap`, `number`, `scrolltext`, `data_record`, `file_browser`, `qrcode`, `videobox`, `audio`, `switch`, `combobox`, `pie`, `custom`, `slider_custom`, `text_select`, `ex_picture`.
-
-## Quản lý Font, Ảnh, Video và Audio tự động
-
-`hmitool` cho phép tự động hoá hoàn toàn việc tạo và thêm tài nguyên vào Nextion HMI:
-
-### 1. Tự động tạo và thêm Font (.zi)
-- **Tự sinh file .zi từ font hệ thống / TTF**:
-  ```bat
-  hmitool font-gen arial -s 24,32,40 -o src\fonts
-  ```
-  Hỗ trợ thuật toán nén Dynamic Programming RLE chuẩn Nextion (chế độ 3-bit anti-aliasing siêu mịn hoặc 1-bit monochrome).
-- **Tự động nhúng font vào HMI**:
-  Chỉ cần thả các file `.zi` vào thư mục `src\fonts\` (vd `0_Sans.zi`, `1_Title.zi`), hoặc khai báo trong `project.json`.
-
-### 2. Tự động thêm Hình ảnh (.png, .jpg)
-- Chỉ cần thả ảnh vào thư mục `src\images\` (đặt tên theo ID ví dụ: `0_logo.png`, `1_arrow.png`...) hoặc khai báo trong `project.json`.
-- Khi `build`, tool tự động tạo cả 2 entry: `<id>.is` (ảnh gốc) và `<id>.i` (dữ liệu RGB565) nạp trực tiếp vào HMI.
-
-### 3. Tự động chuyển đổi & thêm Video (.mp4 -> .video / .v)
-- **Chuyển đổi thủ công**:
-  ```bat
-  hmitool video-conv intro.mp4 -o intro.video --width 800 --height 480 --fps 15
-  ```
-- **Tự động chuyển đổi khi build**:
-  Thả file video vào `src\videos\` (vd `0_intro.mp4`, `4_bg.mp4`). Tool tự nhận diện độ phân giải màn hình, gọi `ffmpeg` chuyển sang chuẩn Motion-JPEG Nextion và nhúng vào HMI dưới dạng `<id>.v`.
-
-### 4. Tự động chuyển đổi & thêm Âm thanh Audio (.mp3, .wav -> .w)
-- **Chuyển đổi thủ công**:
-  ```bat
-  hmitool audio-conv sound.mp3 -o sound.wav --rate 16000
-  ```
-- **Tự động chuyển đổi khi build**:
-  Thả file âm thanh (`.wav`, `.mp3`, `.m4a`, `.ogg`) vào `src\audio\` (vd `0_beep.wav`, `1_alert.mp3`). Tool tự động convert sang chuẩn 16-bit PCM WAV tương thích Nextion Intelligent và nhúng vào HMI dưới dạng `<id>.w`.
-
-### 5. Thay thế PictureBox — Xuất ảnh ngoài `.xi` / `.jpg` cho `ExPicture` (`pic-conv`)
-- **Chuyển 1 ảnh hoặc hàng loạt cả thư mục ảnh** (chạy hoàn toàn bằng Python, không mở UI):
-  ```bat
-  hmitool pic-conv logo.png -o sd0\logo.xi --width 200 --height 120 --direction 0
-  hmitool pic-conv raw_images\ -o sd0\ --format xi
-  hmitool pic-conv photo.png -o sd0\photo.jpg --format jpg --quality 85
-  ```
-
-### 6. Thay thế GmovMaker — Tạo hoạt ảnh `.gmov` (`gmov-conv`)
-- **Tạo file `.gmov` từ GIF động, thư mục chứa các frame ảnh, danh sách ảnh hoặc video**:
-  ```bat
-  hmitool gmov-conv loading.gif -o loading.gmov --width 128 --height 128
-  hmitool gmov-conv frames_dir\ -o anim.gmov --fps 12
-  ```
-- **Tự động nhúng vào HMI khi `build`**:
-  Thả file `.gmov`, `.gif`, hoặc thư mục ảnh (vd `src\gmov\0_loading.gif`, `src\gmov\1_spinner\`) — khi chạy `hmitool build`, tool tự chuyển đổi sang `.gmov` và đóng gói thành `<id>.v` trong `.HMI`.
-
-## Nạp Firmware trực tiếp qua COM / UART (`upload`)
-
-Không cần phải chép file `.tft` vào thẻ nhớ SD hay mở Nextion Editor để nạp!
-- Xem danh sách cổng COM:
-  ```bat
-  hmitool upload list
-  ```
-- Nạp firmware với tốc độ cao (hỗ trợ chuyển baud rate lên đến 921600):
-  ```bat
-  hmitool upload COM3 output.tft --baud 921600
-  ```
-  Tool sẽ tự động gửi lệnh bắt tay `connect`, thiết lập giao thức `whmi-wri`, đàm phán baud rate và truyền firmware dạng gói 4096 byte kèm thanh tiến trình trực quan.
-
-## Biên dịch Firmware tự động sang file .tft (`compile`)
-
-Tự động build dự án text sang `.HMI`, điều khiển Nextion Editor xuất file `.tft` và có tuỳ chọn nạp thẳng vào màn hình. Mặc định chạy ở **chế độ ngầm (chế độ ẩn hoàn toàn, không hiển thị cửa sổ Nextion)**:
-
-- **Biên dịch ngầm ra file .tft**:
-  ```bat
-  hmitool compile src/ -o output.tft
-  ```
-- **Biên dịch và nạp thẳng vào màn hình qua cổng COM (1 bước duy nhất)**:
-  ```bat
-  hmitool compile src/ -o output.tft --upload COM3 --baud 115200
-  ```
-- **Nếu muốn xem giao diện Nextion khi biên dịch (debug)**:
-  ```bat
-  hmitool compile src/ -o output.tft --gui
-  ```
-
-## Lưu ý & Tương thích
-
-- Đã kiểm tra đọc/ghi giữ nguyên từng byte với **cả 30 loại** trong Toolbox của dòng Intelligent (Text … ExPicture).
-- Thuộc tính dạng chuỗi (`path` của Combo Box / Text Select, `dir`/`format` của Data Record, `dir`/`filter` của File Browser) hiện dạng `"..."`; các giới hạn `txt_maxl`, `path_m`, `dir_m`, `filter_m`… tự tăng khi chuỗi dài hơn.
-- Định dạng .HMI không có tài liệu chính thức. Tool đã được kiểm chứng với Nextion Editor 1.61 và 1.68.1; sau mỗi lần cập nhật Editor hãy chạy `hmitool check` trước.
-
-## An toàn
-
-- `build`/`set` ghi ra file tạm rồi mới thay thế, tự sao lưu bản cũ, sau đó mở lại file vừa ghi và
-  kiểm tra lại toàn bộ CRC.
-- Vùng dữ liệu luôn được sắp xếp lại đúng kiểu Nextion Editor: mỗi mục một khối, liền nhau, không
-  lỗ hổng, kết thúc đúng cuối file. Editor cấp chỗ cho tài nguyên mới (font, ảnh…) ngay sau mục cuối
-  cùng của bảng mục lục, nên bố cục khác đi sẽ khiến Editor **ghi đè** dữ liệu.
-- **hmitool 1.0.x** ghi page mới vào cuối file mà không sắp xếp lại → sau đó thêm font/ảnh trong Editor
-  sẽ làm hỏng page (lỗi compile kiểu `Invalid Variables: &&&&??`). Với file từng được ghi bằng bản cũ,
-  chạy `hmitool repair FILE.HMI` (lệnh `check`/`info` sẽ báo nếu cần). Page đã bị ghi đè thì phải build
-  lại từ file text.
-- `component TÊN : MẪU {` chỉ dùng mẫu khi TÊN chưa có trong file; component đã có giữ nguyên dữ liệu của nó.
-
-## Kiểm thử
-
-```powershell
-python -m unittest discover -s tests -v
+### Fonts (`.zi`)
+```bash
+hmitool font-gen arial -s 16,24,32 -o src/fonts
+hmitool font-gen ./Roboto-Bold.ttf -s 28 --encoding utf-8 --name Roboto28 -o src/fonts
 ```
 
-## Ghi công
+### PictureBox (`.xi` & Baseline `.jpg` for `ExPicture`)
+```bash
+# Single image to .xi with resize & 90° rotation
+hmitool pic-conv logo.png -o logo.xi --width 320 --height 240 --direction 90
 
-- Thuật toán CRC page và checksum bảng mục lục: dịch ngược từ `achmi.dll` bởi
-  [eseverson/nextion-hmi](https://github.com/eseverson/nextion-hmi) (MIT).
-- Cấu trúc page/component và bảng model: [MMMZZZZ/Nextion2Text](https://github.com/MMMZZZZ/Nextion2Text) (MPL-2.0).
-- Bảng encoding: `sim/font.py` của eseverson/nextion-hmi.
+# Batch-convert an entire folder to .xi
+hmitool pic-conv ./raw_images -o ./sd_card_xi
 
-Công cụ độc lập, không liên quan tới Nextion/ITEAD.
+# Baseline DCT JPEG for ExPicture
+hmitool pic-conv banner.png -o banner.jpg --format jpg --quality 85
+```
+
+### GmovMaker (`.gmov`)
+```bash
+# From an animated GIF (preserves per-frame delays)
+hmitool gmov-conv spinner.gif -o src/gmov/0.gmov
+
+# From a folder of PNG/JPG frames (natural sorted)
+hmitool gmov-conv ./frames_dir -o src/gmov/0.gmov --fps 12 --width 200 --height 200
+```
+
+### VideoBox (`.video`) & Audio (`.wav`)
+```bash
+hmitool video-conv intro.mp4 -o src/videos/0.video --width 800 --height 480 --fps 15
+hmitool audio-conv chime.mp3 -o src/audio/0.wav --rate 16000 --channels 1
+```
+
+---
+
+## Portability & Nextion Editor Discovery
+
+For `hmitool compile` (Windows), `Nextion Editor.exe` is auto-discovered in this order:
+1. `--editor <path-to-exe-or-folder>` CLI flag
+2. `NEXTION_EDITOR` environment variable
+3. Windows Registry (`.HMI` file association, `App Paths`, `Uninstall` entries)
+4. Standard install folders across fixed drives (`Program Files (x86)`, `Program Files`, `LocalAppData`, `Nextion Editor`) and `PATH`
+
+For `video-conv` and `audio-conv`, `ffmpeg` is auto-discovered from `FFMPEG_PATH`, `PATH`, WinGet/Scoop, or automatically reuses `VideoBox\ffmpegmaker.exe` bundled inside Nextion Editor.
+
+---
+
+## Compatibility & Testing
+
+- Verified byte-for-byte round-trip across **all 30 Intelligent Series component types** (`Text` through `ExPicture`).
+- Tested against Nextion Editor `1.61` and `1.68.1`. Always run `hmitool check` after upgrading Nextion Editor.
+- Run the test suite:
+  ```bash
+  python -m unittest discover -s tests -v
+  ```
+
+---
+
+## Credits & License
+
+- Page CRC and directory checksum algorithms: reverse-engineered from `achmi.dll` by [eseverson/nextion-hmi](https://github.com/eseverson/nextion-hmi) (MIT).
+- Page/component layout and model tables: [MMMZZZZ/Nextion2Text](https://github.com/MMMZZZZ/Nextion2Text) (MPL-2.0).
+- Encoding tables: `sim/font.py` from `eseverson/nextion-hmi`.
+
+Released under the [MIT License](LICENSE). Independent open-source tool; not affiliated with Nextion/ITEAD.

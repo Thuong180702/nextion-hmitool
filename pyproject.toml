@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "hmitool"
 version = "1.2.0"
-description = "Headless CLI and AI plugin for Nextion Editor .HMI projects: edit as text, convert fonts/pictures/gmov/video/audio, compile .tft, and upload via UART"
+description = "Edit Nextion .HMI interfaces as plain text — headless font/picture/gmov/video/audio generation, .tft compilation, and UART flashing"
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.9"
