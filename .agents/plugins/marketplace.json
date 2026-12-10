@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/marketplace.schema.json",
   "name": "nextion-hmitool",
-  "description": "Edit Nextion .HMI interfaces as plain text — headless font/picture/gmov/video/audio generation, .tft compilation, and UART flashing.",
+  "description": "Let AI coding agents (Claude Code, Codex, Antigravity) design, edit, compile & flash Nextion .HMI displays — no Nextion Editor clicking required.",
   "plugins": [
     {
       "name": "hmitool",

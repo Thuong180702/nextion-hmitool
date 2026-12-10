@@ -1,6 +1,8 @@
 # nextion-hmitool
 
-Edit Nextion `.HMI` display projects as plain text — with headless asset generation (`.zi` fonts, `.xi`/`.jpg` ExPictures, `.gmov` animations, `.video`, `.wav`), automated `.tft` compilation, and direct UART flashing.
+**Let AI coding agents (Claude Code, Codex, Antigravity) — or your own IDE — design, edit, compile, and flash Nextion `.HMI` displays automatically.**
+
+Stop clicking through Nextion Editor, Font Generator, PictureBox, GmovMaker, and VideoBox by hand. `nextion-hmitool` turns binary `.HMI` files into clean, Git-friendly text and handles every Nextion asset, `.tft` build, and UART flash headlessly.
 
 - **Version-control friendly**: dumps every page into clean `.txt` files (`pages/page0.txt`, `Program.s`) you can edit in any IDE, diff in Git, and rebuild back into a byte-valid `.HMI`.
 - **Replaces all 4 Nextion Editor GUI asset tools headlessly**: Font Generator (`.zi`), PictureBox (`.xi` / Baseline `.jpg`), GmovMaker (`.gmov`), and VideoBox (`.video`), plus Nextion PCM `.wav` audio.
