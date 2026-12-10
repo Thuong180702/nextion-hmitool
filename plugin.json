@@ -1,0 +1,20 @@
+{
+  "name": "hmitool",
+  "displayName": "Nextion HMI Tool",
+  "version": "1.2.0",
+  "description": "Headless CLI and AI workflow for Nextion .HMI projects: dump/edit/build pages as text, generate .zi fonts, .xi/.jpg ExPictures, .gmov animations, .video/.wav media, compile .tft, and upload via UART.",
+  "author": {
+    "name": "Thuong180702",
+    "url": "https://github.com/Thuong180702"
+  },
+  "homepage": "https://github.com/Thuong180702/nextion-hmitool",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Thuong180702/nextion-hmitool"
+  },
+  "suggestedPrompts": [
+    "Run hmitool doctor to verify my Nextion environment",
+    "Dump my .HMI file into editable text pages and summarize its layout",
+    "Generate .zi fonts, .xi pictures, or .gmov animations and build my Nextion project"
+  ]
+}

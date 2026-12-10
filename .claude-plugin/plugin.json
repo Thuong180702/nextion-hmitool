@@ -1,0 +1,5 @@
+{
+  "name": "hmitool",
+  "version": "1.2.0",
+  "description": "Headless CLI and AI workflow for Nextion .HMI projects: edit pages as text, convert fonts/pictures/gmov/video/audio, compile .tft, and flash via COM/UART."
+}

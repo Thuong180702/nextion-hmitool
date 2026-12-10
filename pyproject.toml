@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hmitool"
+version = "1.2.0"
+description = "Headless CLI and AI plugin for Nextion Editor .HMI projects: edit as text, convert fonts/pictures/gmov/video/audio, compile .tft, and upload via UART"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+dependencies = [
+    "Pillow>=9.0",
+    "pyserial>=3.5",
+    "uiautomation>=2.0; sys_platform == 'win32'",
+]
+
+[project.urls]
+Homepage = "https://github.com/Thuong180702/nextion-hmitool"
+Repository = "https://github.com/Thuong180702/nextion-hmitool"
+
+[project.scripts]
+hmitool = "hmitool.cli:main"
+
+[tool.setuptools]
+packages = ["hmitool"]
